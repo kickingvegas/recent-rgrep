@@ -15,7 +15,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-VERSION=0.3.0
+VERSION=0.3.1-rc.1
 
 ## Requirements
 # This script presumes that GNU tools are being used, but should also be
