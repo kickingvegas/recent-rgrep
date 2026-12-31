@@ -26,47 +26,10 @@
 ;;
 
 ;;; Code:
+(require 'grep)
 
-(defcustom recent-rgrep-glob-extensions
-  '("*"
-    "*.asm"
-    "*.c"
-    "*.c++"
-    "*.cpp"
-    "*.css"
-    "*.csv"
-    "*.dot"
-    "*.el"
-    "*.gnuplot"
-    "*.go"
-    "*.gv"
-    "*.h"
-    "*.htm"
-    "*.html"
-    "*.js"
-    "*.json"
-    "*.log"
-    "*.m"
-    "*.markdown"
-    "*.md"
-    "*.org"
-    "*.pl"
-    "*.plantuml"
-    "*.py"
-    "*.rb"
-    "*.rs"
-    "*.sh"
-    "*.sql"
-    "*.swift"
-    "*.txt"
-    "*.xml")
-  "List of glob-conforming text extensions."
-  :group 'grep
-  :type '(repeat string))
-
-
-(defun recent-rgrep ()
-  "Search query in files recursively and sort by recent modification time.
+(defun recent-rgrep (regexp &optional files)
+  "Recursively search REGEXP in FILES and sort by recent modification time.
 
 From the current directory, this command shall recursively search files
 for lines that match the pattern query that is entered in the first
@@ -103,34 +66,22 @@ will also not look into SCM directories such as .git.
 - Info node `(grep) Top'
 - Info node `(grep) File and Directory Selection'
 - Info node `(emacs) Arguments'"
+  (interactive
+   (progn
+     (grep-compute-defaults)
+     (let* ((regexp (grep-read-regexp))
+	    (files (grep-read-files regexp)))
+       (list regexp files))))
 
-  (interactive)
-  (let* ((query (if (use-region-p)
-                    (let* ((default (car
-                                     (string-split
-                                      (filter-buffer-substring (mark) (point))
-                                      "\n")))
-                           (prompt (format "Search Regex (%s): " default)))
-                      (read-string prompt nil nil default))
-                  (read-string "Search Regex: "))))
-    (let* ((file-pattern (completing-read
-                          "In files with extension (default: all): "
-                          recent-rgrep-glob-extensions))
-           (dir default-directory)
-           (commands (list)))
-
-      (push "recent-rgrep" commands)
-      (if current-prefix-arg
+  (let ((commands (list "recent-rgrep")))
+    (if current-prefix-arg
           (push "-c" commands))
+      (if (not (string= files ""))
+          (push (format "-f '%s'" files) commands))
 
-      (if (not (string= file-pattern ""))
-          (push (format "-f '%s'" file-pattern) commands))
+      (push (format "'%s'" regexp) commands)
 
-      (push (format "'%s'" query) commands)
-
-      (compilation-start (string-join (reverse commands) " ") #'grep-mode)
-      (if (eq next-error-last-buffer (current-buffer))
-	  (setq default-directory dir)))))
+      (compilation-start (string-join (reverse commands) " ") #'grep-mode)))
 
 (provide 'recent-rgrep)
 ;;; recent-rgrep.el ends here
