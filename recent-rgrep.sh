@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# Copyright 2025 Charles Y. Choi
+# Copyright 2025-2026 Charles Y. Choi
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -15,7 +15,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-VERSION=0.1.0
+VERSION=0.2.1
 
 ## Requirements
 # This script presumes that GNU tools are being used, but should also be
