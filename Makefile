@@ -32,6 +32,15 @@ TIMESTAMP := $(shell /bin/date "+%Y%m%d_%H%M%S")
 EXEC_NAME=recent-rgrep
 EXEC_SRC=$(EXEC_NAME).sh
 
+LISP_DIR=.
+MAIN_EL=$(realpath $(LISP_DIR)/$(EXEC_NAME).el)
+
+VERSION := $(shell ./scripts/read-version.sh $(MAIN_EL))
+# BUMP_LEVEL: major|minor|patch|prerelease|build
+BUMP_LEVEL=patch
+VERSION_BUMP := $(shell python -m semver bump $(BUMP_LEVEL) $(VERSION))
+VERSION_LAST_TAG := $(shell git tag --sort=-creatordate | head -n 1)
+
 $(INSTALL_DIR):
 	mkdir $(INSTALL_DIR)
 
@@ -61,3 +70,86 @@ $(ELISP_DIR)/$(EXEC_NAME).el: $(EXEC_NAME).el
 .PHONY: uninstall-el
 uninstall-el:
 	rm $(ELISP_DIR)/$(EXEC_NAME).el
+
+.PHONY:						\
+bump-pkg					\
+bump						\
+checkout-development				\
+checkout-main					\
+sync-development-with-main			\
+version						\
+new-sprint					\
+new-branch					\
+create-merge-development-branch			\
+create-pr					\
+create-patch-pr					\
+create-release-pr				\
+create-release-tag				\
+create-gh-release				\
+status
+
+## Bump Patch Version
+bump-pkg:
+	sed -i 's/;; Package-Version: $(VERSION)/;; Package-Version: $(VERSION_BUMP)/' $(MAIN_EL)
+	sed -i 's/VERSION=$(VERSION)/VERSION=$(VERSION_BUMP)/' $(EXEC_SRC)
+
+# bump-pkg-info: VERSION_BUMP:=$(shell python -m semver nextver $(VERSION) $(BUMP_LEVEL))
+
+bump: bump-pkg
+	git commit -m 'Bump version to $(VERSION_BUMP)' $(MAIN_EL) $(EXEC_SRC)
+	git push
+
+checkout-development:
+	git checkout development
+	git branch --set-upstream-to=origin/development development
+	git fetch origin --prune
+	git pull
+
+checkout-main:
+	git checkout main
+	git branch --set-upstream-to=origin/main main
+	git fetch origin --prune
+	git pull
+
+sync-development-with-main: checkout-main checkout-development
+	git merge main
+
+version:
+	echo $(VERSION)
+
+new-sprint: VERSION_BUMP:=$(shell python -m semver nextver $(VERSION) prerelease)
+new-sprint: sync-development-with-main bump
+
+ifdef BRANCH
+new-branch: checkout-development
+	git checkout -b $(BRANCH)
+	git push -u origin $(BRANCH)
+endif
+
+create-merge-development-branch: checkout-development
+	git checkout -b merge-development-to-main-$(TIMESTAMP)
+	git push --set-upstream origin merge-development-to-main-$(TIMESTAMP)
+
+## Create GitHub pull request for development
+create-pr:
+	gh pr create --base development --fill
+
+create-patch-pr:
+	gh pr create --base main --fill
+
+## Create GitHub pull request for release
+create-release-pr: create-merge-development-branch
+	gh pr create --base main \
+--title "Merge development to main $(TIMESTAMP)" \
+--fill-verbose
+
+create-release-tag: checkout-main bump
+	git tag $(VERSION_BUMP)
+	git push origin $(VERSION_BUMP)
+
+create-gh-release: VERSION_BUMP:=$(shell python -m semver nextver $(VERSION) $(BUMP_LEVEL))
+create-gh-release: create-release-tag
+	gh release create --draft --title v$(VERSION_BUMP) --generate-notes $(VERSION_BUMP)
+
+status:
+	git status
